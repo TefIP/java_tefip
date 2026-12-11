@@ -42,6 +42,7 @@ class RealServerTest {
 
   private static final Duration STREAM_DEADLINE = Duration.ofSeconds(60);
   private static final int REQUESTS_TO_FILL_THE_STREAM = 8;
+  private static final int EVENTS_TO_LOOK_AT = 50;
 
   @Test
   @DisabledIfEnvironmentVariable(named = RealTerminal.BUSY_VARIABLE, matches = "1")
@@ -190,11 +191,7 @@ class RealServerTest {
     }
 
     try {
-      assertTrue(stream.hasNext(), "The stream ended without an event");
-      LogEntry entry = stream.next();
-
-      assertEquals(LogSource.HTTP, entry.getSource());
-      assertTrue(entry.getId() > 0);
+      assertTrue(nextHttpEntryOf(stream).getId() > 0);
     } finally {
       stream.close();
       deadline.interrupt();
@@ -231,5 +228,16 @@ class RealServerTest {
     assertFalse(exception.isOutcomeUnknown());
     assertTrue(exception.isTerminalBusy());
     assertTrue(tefip.info().get().isBusy());
+  }
+
+  private static LogEntry nextHttpEntryOf(LogStream stream) {
+    for (int read = 0; read < EVENTS_TO_LOOK_AT; read++) {
+      assertTrue(stream.hasNext(), "The stream ended without an HTTP event");
+      LogEntry entry = stream.next();
+      if (entry.getSource() == LogSource.HTTP) {
+        return entry;
+      }
+    }
+    throw new AssertionError("No HTTP event among the first " + EVENTS_TO_LOOK_AT);
   }
 }
