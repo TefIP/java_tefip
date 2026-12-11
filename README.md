@@ -91,6 +91,8 @@ TefIPClient tefip =
         .build();
 ```
 
+The relay does not carry `log().downloadZip`, `log().stream` or a `/card` `referenceId` that contains `/` (it answers 404, "Rota indisponível pela comunicação remota"). Use another order reference when the queue is reached through the relay.
+
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ---

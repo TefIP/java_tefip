@@ -161,7 +161,8 @@ heartbeat comments, read line by line into `LogStream` (`Iterator<LogEntry>` and
 
 `src/test/java/br/com/tefip/sdk/endtoend/RealServerTest.java` runs only when `TEFIP_E2E_URL` is set (with
 `TEFIP_E2E_USERNAME` and `TEFIP_E2E_PASSWORD`) and refuses port 9050 unless `TEFIP_E2E_ALLOW_PORT_9050=1` (an
-emulator only; in `ask` mode its charges wait for a tap on its screen). `TEFIP_E2E_BUSY=1` runs only the busy test, for
+emulator only; in `ask` mode its charges wait for a tap on its screen). `TEFIP_E2E_RELAY=1` adapts it to the command relay (no zip, no stream, no `/` in
+the card reference). `TEFIP_E2E_BUSY=1` runs only the busy test, for
 a server held busy by the harness. Point it at a TEF IP server started for the test (a temporary test in `../tefip`
 that binds the real API on loopback with in-memory databases and a simulated acquirer, deleted afterwards), never at
 a terminal in use, never with real charges. The main run charges once and reverses once.

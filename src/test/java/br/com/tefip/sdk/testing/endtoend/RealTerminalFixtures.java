@@ -21,7 +21,8 @@ public final class RealTerminalFixtures {
   public static final String CHARGE_REFERENCE_ID = "E2E-CHARGE-" + RUN_ID;
   public static final String CALLER_NAME = "Caixa 1";
   public static final String REVERSAL_CALLER_NAME = "Gerente";
-  public static final String CARD_REFERENCE_ID = "Mesa 12/A-" + RUN_ID;
+  public static final String CARD_REFERENCE_ID =
+      (RealTerminal.throughRelay() ? "Mesa 12-A-" : "Mesa 12/A-") + RUN_ID;
   public static final String PRINT_CARD_REFERENCE_ID = "E2E-PRINT-" + RUN_ID;
   public static final BigDecimal CHARGE_AMOUNT = new BigDecimal("12.34");
 

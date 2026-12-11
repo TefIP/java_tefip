@@ -173,15 +173,18 @@ class RealServerTest {
         tefip
             .log()
             .getAll(LogFilter.builder().source(LogSource.HTTP).limit(5).build(), null, false);
-    byte[] zip = tefip.log().downloadZip(LogFilter.builder().limit(5).build());
 
     assertFalse(logs.isEmpty());
     assertEquals(LogSource.HTTP, logs.get(0).getSource());
-    assertEquals("PK", new String(zip, 0, 2, StandardCharsets.US_ASCII));
+    if (!RealTerminal.throughRelay()) {
+      byte[] zip = tefip.log().downloadZip(LogFilter.builder().limit(5).build());
+      assertEquals("PK", new String(zip, 0, 2, StandardCharsets.US_ASCII));
+    }
   }
 
   @Test
   @DisabledIfEnvironmentVariable(named = RealTerminal.BUSY_VARIABLE, matches = "1")
+  @DisabledIfEnvironmentVariable(named = RealTerminal.RELAY_VARIABLE, matches = "1")
   void streamsTheLogsAsTheyArrive() {
     TefIPClient tefip = RealTerminal.client();
     LogStream stream = tefip.log().stream();

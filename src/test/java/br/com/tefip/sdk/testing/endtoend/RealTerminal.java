@@ -13,6 +13,7 @@ public final class RealTerminal {
   public static final String PASSWORD_VARIABLE = "TEFIP_E2E_PASSWORD";
   public static final String BUSY_VARIABLE = "TEFIP_E2E_BUSY";
   public static final String ALLOW_LOCAL_TEFIP_VARIABLE = "TEFIP_E2E_ALLOW_PORT_9050";
+  public static final String RELAY_VARIABLE = "TEFIP_E2E_RELAY";
   public static final int FORBIDDEN_PORT = 9050;
   public static final Duration TIMEOUT = Duration.ofSeconds(10);
 
@@ -42,6 +43,10 @@ public final class RealTerminal {
               + "=1 only for an emulator)");
     }
     return url;
+  }
+
+  public static boolean throughRelay() {
+    return "1".equals(System.getenv(RELAY_VARIABLE));
   }
 
   public static Thread closeAfter(Closeable stream, Duration limit) {
