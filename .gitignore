@@ -1,0 +1,14 @@
+target/
+*.log
+.env
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Claude
+.claude/
+
+# Agent plans
+docs/superpowers/
+.superpowers/

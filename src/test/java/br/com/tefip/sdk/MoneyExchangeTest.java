@@ -1,0 +1,156 @@
+package br.com.tefip.sdk;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import br.com.tefip.sdk.testing.DeviceFixtures;
+import br.com.tefip.sdk.testing.FakeTransport;
+import br.com.tefip.sdk.testing.LocalServer;
+import br.com.tefip.sdk.testing.RawAnswers;
+import br.com.tefip.sdk.testing.RawServer;
+import br.com.tefip.sdk.testing.RecordedRequest;
+import br.com.tefip.sdk.testing.TransactionFixtures;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+class MoneyExchangeTest {
+
+  private final LocalServer server = LocalServer.start();
+
+  @AfterEach
+  void stopTheServer() {
+    server.close();
+  }
+
+  @Test
+  void sendsTheChargeOverItsOwnConnection() {
+    server.on("/transaction", server.reply(200, TransactionFixtures.RESPONSE));
+
+    client(server.baseUrl()).transaction().post(pix());
+
+    RecordedRequest request = server.onlyRequest();
+    assertNull(request.header("User-Agent"));
+    assertEquals("close", request.header("Connection"));
+    assertEquals(String.valueOf(request.body().length), request.header("Content-Length"));
+  }
+
+  @Test
+  void sendsTheReversalOverItsOwnConnectionWithAnEmptyBody() {
+    server.on("/transaction/PDV-1/reversal", server.reply(200, TransactionFixtures.RESPONSE));
+
+    client(server.baseUrl()).reversal().post(TransactionFixtures.REFERENCE_ID);
+
+    RecordedRequest request = server.onlyRequest();
+    assertNull(request.header("User-Agent"));
+    assertEquals("0", request.header("Content-Length"));
+    assertEquals(0, request.body().length);
+  }
+
+  @Test
+  void readsTheMessageOfARefusedChargeWithoutSendingAgain() {
+    server.on("/transaction", server.unauthorized());
+
+    TefIPRequestException exception =
+        assertThrows(
+            TefIPRequestException.class, () -> client(server.baseUrl()).transaction().post(pix()));
+
+    assertEquals(401, exception.getStatusCode());
+    assertEquals("Unauthorized", exception.getMessage());
+    assertFalse(exception.isOutcomeUnknown());
+    assertEquals(1, server.requests().size());
+  }
+
+  @Test
+  void reportsAChargeToAClosedPortAsNotSent() {
+    TefIPRequestException exception =
+        assertThrows(
+            TefIPRequestException.class,
+            () -> client("http://127.0.0.1:1").transaction().post(pix()));
+
+    assertFalse(exception.isOutcomeUnknown());
+    assertEquals(TefIPRequestException.NO_STATUS, exception.getStatusCode());
+  }
+
+  @Test
+  void tellsTheCustomTransportWhichCallsMoveMoney() {
+    FakeTransport transport =
+        FakeTransport.replying(200, TransactionFixtures.RESPONSE)
+            .thenReply(200, TransactionFixtures.RESPONSE)
+            .thenReply(200, TransactionFixtures.RECORD);
+    TefIPClient client = clientOver(transport);
+
+    client.transaction().post(pix());
+    client.reversal().post(TransactionFixtures.REFERENCE_ID);
+    client.transaction().get(TransactionFixtures.REFERENCE_ID);
+
+    assertTrue(transport.requests().get(0).isMoneyCall());
+    assertTrue(transport.requests().get(1).isMoneyCall());
+    assertFalse(transport.requests().get(2).isMoneyCall());
+  }
+
+  static Stream<String> brokenAnswers() {
+    return Stream.of(
+        RawAnswers.TRUNCATED_CHARGE,
+        RawAnswers.INVALID_STATUS_LINE,
+        RawAnswers.NOT_HTTP,
+        RawAnswers.HUGE_LENGTH,
+        RawAnswers.CONFLICTING_LENGTHS,
+        RawAnswers.UNKNOWN_TRANSFER_CODING);
+  }
+
+  @ParameterizedTest
+  @MethodSource("brokenAnswers")
+  void reportsABrokenAnswerToAChargeAsUnknown(String answer) {
+    try (RawServer raw = RawServer.answering(answer)) {
+      TefIPException exception =
+          assertTimeoutPreemptively(
+              Duration.ofSeconds(5),
+              () ->
+                  assertThrows(
+                      TefIPException.class, () -> client(raw.baseUrl()).transaction().post(pix())));
+
+      assertTrue(exception.isOutcomeUnknown());
+      assertEquals(1, raw.requests());
+    }
+  }
+
+  @Test
+  void refusesAnInvalidStatusLineOnAQuery() {
+    try (RawServer raw = RawServer.answering(RawAnswers.INVALID_STATUS_LINE)) {
+      TefIPRequestException exception =
+          assertThrows(TefIPRequestException.class, () -> client(raw.baseUrl()).status().get());
+
+      assertEquals(TefIPRequestException.NO_STATUS, exception.getStatusCode());
+    }
+  }
+
+  private static TefIPClient client(String baseUrl) {
+    return TefIPClient.builder()
+        .baseUrl(baseUrl)
+        .credentials(DeviceFixtures.USERNAME, DeviceFixtures.PASSWORD)
+        .build();
+  }
+
+  private static TefIPClient clientOver(FakeTransport transport) {
+    return TefIPClient.builder()
+        .baseUrl("http://127.0.0.1:9")
+        .credentials(DeviceFixtures.USERNAME, DeviceFixtures.PASSWORD)
+        .transport(transport)
+        .build();
+  }
+
+  private static TransactionRequest pix() {
+    return TransactionRequest.builder(TransactionType.PIX, new BigDecimal("10.50"))
+        .referenceId(TransactionFixtures.REFERENCE_ID)
+        .build();
+  }
+}

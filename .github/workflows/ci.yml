@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: check (${{ matrix.os }}, tests on JDK ${{ matrix.test-jdk }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        test-jdk: ['8', '17', '21']
+    steps:
+      - uses: actions/checkout@v5
+
+      # The last JDK listed is the default one: it compiles (release 8). The other two are
+      # registered as Maven toolchains, which surefire uses to run the tests (-Dtest.jdk).
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+            21
+          cache: maven
+
+      - name: Spotless
+        run: bash ./mvnw -B -ntp spotless:check
+
+      - name: Build and test (with jars on ubuntu)
+        run: |
+          goal=test
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then goal=verify; fi
+          bash ./mvnw -B -ntp "$goal" -Dtest.jdk=${{ matrix.test-jdk }}
+
+      - name: Example
+        run: |
+          bash ./mvnw -B -ntp install -DskipTests
+          bash ./mvnw -B -ntp -f example/pom.xml verify
