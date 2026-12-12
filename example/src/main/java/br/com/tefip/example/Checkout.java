@@ -42,8 +42,10 @@ public final class Checkout {
             .credentials("pdv", "senha-do-pdv")
             .timeout(Duration.ofSeconds(10))
             .build();
-    // One new reference per charge attempt, saved with the order before charging, so a read-back
-    // after an unknown outcome can only find this charge.
+    // One new reference per charge attempt, so a read-back after an unknown outcome can only find
+    // this charge. This example keeps it in memory: a real POS saves the reference, the amount and
+    // the type with the order before charging, and settles a pending attempt after a restart
+    // before creating a new one.
     String referenceId = "PEDIDO-" + UUID.randomUUID();
 
     tefip.sale().post(SaleData.builder().customerName("Maria").build());

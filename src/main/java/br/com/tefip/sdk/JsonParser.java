@@ -13,6 +13,7 @@ import java.util.Map;
 final class JsonParser {
 
   private static final int MAX_DEPTH = 512;
+  private static final int LARGEST_SCALE = 9999;
 
   private final String text;
   private int position;
@@ -179,12 +180,18 @@ final class JsonParser {
       }
       readDigits();
     }
+    BigDecimal number;
     try {
-      return new BigDecimal(text.substring(start, position));
+      number = new BigDecimal(text.substring(start, position));
     } catch (NumberFormatException exception) {
       position = start;
       throw error("a number that fits");
     }
+    if (Math.abs((long) number.scale()) > LARGEST_SCALE) {
+      position = start;
+      throw error("a number that fits");
+    }
+    return number;
   }
 
   private void readIntegerPart() {

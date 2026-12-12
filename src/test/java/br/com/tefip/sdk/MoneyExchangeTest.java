@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import android.security.NetworkSecurityPolicy;
 import br.com.tefip.sdk.testing.DeviceFixtures;
 import br.com.tefip.sdk.testing.FakeTransport;
 import br.com.tefip.sdk.testing.LocalServer;
@@ -104,7 +105,14 @@ class MoneyExchangeTest {
         RawAnswers.NOT_HTTP,
         RawAnswers.HUGE_LENGTH,
         RawAnswers.CONFLICTING_LENGTHS,
-        RawAnswers.UNKNOWN_TRANSFER_CODING);
+        RawAnswers.UNKNOWN_TRANSFER_CODING,
+        RawAnswers.LENGTH_AND_CHUNKED,
+        RawAnswers.TWO_TRANSFER_CODINGS,
+        RawAnswers.UNKNOWN_VERSION,
+        RawAnswers.SIGNED_LENGTH,
+        RawAnswers.SIGNED_CHUNK_SIZE,
+        RawAnswers.SIGNED_LAST_CHUNK,
+        RawAnswers.CONFLICTING_INTERIM_FRAMING);
   }
 
   @ParameterizedTest
@@ -123,6 +131,62 @@ class MoneyExchangeTest {
     }
   }
 
+  static Stream<String> zeroPaddedAnswers() {
+    return Stream.of(RawAnswers.ZERO_PADDED_LENGTH, RawAnswers.ZERO_PADDED_CHUNK_SIZE);
+  }
+
+  @ParameterizedTest
+  @MethodSource("zeroPaddedAnswers")
+  void readsAChargeWhoseBodySizeIsZeroPadded(String answer) {
+    try (RawServer raw = RawServer.answering(answer)) {
+      TransactionResponse response = client(raw.baseUrl()).transaction().post(pix());
+
+      assertTrue(response.getNsu().isPresent());
+    }
+  }
+
+  @AfterEach
+  void permitAllCleartext() {
+    NetworkSecurityPolicy.permitAllCleartext();
+  }
+
+  @Test
+  void neverSendsAPlainChargeWhenAndroidDeniesCleartextToTheHost() {
+    try (RawServer raw = RawServer.answering(RawAnswers.STATUS_OK)) {
+      NetworkSecurityPolicy.denyCleartextTo("127.0.0.1");
+
+      assertRefusedBeforeSending(raw);
+    }
+  }
+
+  @Test
+  void asksAndroidAboutTheBareIpv6Address() {
+    try (RawServer raw = RawServer.answeringOnIpv6Loopback(RawAnswers.STATUS_OK)) {
+      NetworkSecurityPolicy.denyCleartextTo("::1");
+
+      assertRefusedBeforeSending(raw);
+    }
+  }
+
+  @Test
+  void sendsAPlainChargeWhenAndroidDeniesCleartextOnlyToAnotherHost() {
+    server.on("/transaction", server.reply(200, TransactionFixtures.RESPONSE));
+    NetworkSecurityPolicy.denyCleartextTo("terminal.example");
+
+    client(server.baseUrl()).transaction().post(pix());
+
+    assertEquals(1, server.requests().size());
+  }
+
+  @Test
+  void closesTheConnectionOfAQueryThatFails() throws InterruptedException {
+    try (RawServer raw = RawServer.answeringAndKeepingTheConnection(RawAnswers.STATUS_BELOW_100)) {
+      assertThrows(TefIPRequestException.class, () -> client(raw.baseUrl()).status().get());
+
+      assertTrue(raw.clientClosedWithin(3));
+    }
+  }
+
   @Test
   void refusesAnInvalidStatusLineOnAQuery() {
     try (RawServer raw = RawServer.answering(RawAnswers.INVALID_STATUS_LINE)) {
@@ -131,6 +195,15 @@ class MoneyExchangeTest {
 
       assertEquals(TefIPRequestException.NO_STATUS, exception.getStatusCode());
     }
+  }
+
+  private static void assertRefusedBeforeSending(RawServer raw) {
+    TefIPRequestException exception =
+        assertThrows(
+            TefIPRequestException.class, () -> client(raw.baseUrl()).transaction().post(pix()));
+
+    assertFalse(exception.isOutcomeUnknown());
+    assertEquals(0, raw.requests());
   }
 
   private static TefIPClient client(String baseUrl) {

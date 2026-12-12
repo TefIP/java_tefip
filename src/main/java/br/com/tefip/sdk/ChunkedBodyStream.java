@@ -63,6 +63,9 @@ final class ChunkedBodyStream extends InputStream {
   private static long sizeOf(String line) throws IOException {
     int extension = line.indexOf(';');
     String hex = (extension >= 0 ? line.substring(0, extension) : line).trim();
+    if (!hex.matches("[0-9A-Fa-f]+")) {
+      throw new IOException("The terminal sent an invalid chunk size");
+    }
     try {
       long size = Long.parseLong(hex, 16);
       if (size >= 0 && size <= Integer.MAX_VALUE) {

@@ -25,6 +25,7 @@ final class SocketExchange extends Exchange {
   private static final int FIRST_FINAL_STATUS = 200;
   private static final int CONTINUE_LIMIT = 10;
   private static final int LARGEST_BODY = 4 * 1024 * 1024;
+  private static final String ANDROID_POLICY = "android.security.NetworkSecurityPolicy";
 
   private final TransportRequest request;
   private volatile Socket socket;
@@ -71,6 +72,9 @@ final class SocketExchange extends Exchange {
     boolean secure = target.getScheme().equalsIgnoreCase("https");
     int port = target.getPort() >= 0 ? target.getPort() : (secure ? HTTPS_PORT : HTTP_PORT);
     int limit = millisOf(request.getTimeout().orElse(null));
+    if (!secure && !cleartextPermitted(target.getHost())) {
+      throw new IOException("Android does not permit cleartext traffic to " + target.getHost());
+    }
     Socket plain = new Socket();
     socket = plain;
     plain.connect(new InetSocketAddress(target.getHost(), port), limit);
@@ -79,6 +83,27 @@ final class SocketExchange extends Exchange {
       return plain;
     }
     return secured(plain, target.getHost(), port);
+  }
+
+  private static boolean cleartextPermitted(String uriHost) {
+    String host =
+        uriHost.startsWith("[") && uriHost.endsWith("]")
+            ? uriHost.substring(1, uriHost.length() - 1)
+            : uriHost;
+    Class<?> policy;
+    try {
+      policy = Class.forName(ANDROID_POLICY);
+    } catch (ClassNotFoundException exception) {
+      return true;
+    }
+    try {
+      Object instance = policy.getMethod("getInstance").invoke(null);
+      Object permitted =
+          policy.getMethod("isCleartextTrafficPermitted", String.class).invoke(instance, host);
+      return Boolean.TRUE.equals(permitted);
+    } catch (ReflectiveOperationException | RuntimeException exception) {
+      return false;
+    }
   }
 
   private Socket secured(Socket plain, String host, int port) throws IOException {
@@ -128,7 +153,9 @@ final class SocketExchange extends Exchange {
   private static int statusOf(String line) throws IOException {
     String[] parts = line.split(" ", 3);
     boolean valid =
-        parts.length >= 2 && parts[0].startsWith("HTTP/1.") && parts[1].matches("[1-5][0-9][0-9]");
+        parts.length >= 2
+            && (parts[0].equals("HTTP/1.1") || parts[0].equals("HTTP/1.0"))
+            && parts[1].matches("[1-5][0-9][0-9]");
     if (!valid) {
       throw new IOException("The terminal sent an invalid status line");
     }
@@ -157,6 +184,9 @@ final class SocketExchange extends Exchange {
 
   private static long lengthOf(String value) throws IOException {
     long length;
+    if (!value.trim().matches("[0-9]+")) {
+      throw new IOException("The terminal sent an invalid Content-Length");
+    }
     try {
       length = Long.parseLong(value.trim());
     } catch (NumberFormatException exception) {

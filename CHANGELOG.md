@@ -17,4 +17,5 @@ First release.
 - Positive BRL `BigDecimal` amounts with at most 2 decimals, refused before sending, never rounded
 - Charges and reversals sent once, without retry, redirect or connection reuse, ignoring the client timeout
 - Default transport over `HttpURLConnection`, with charges, reversals and PATCH over the SDK's own HTTP/1.1 exchange, behind the `TefIPTransport` interface
+- Charges and reversals over plain `http` on Android follow the app's network security config (cleartext refused before sending)
 - No runtime dependencies; Java 8 bytecode, checked against the Java 8 and Android API 26 signatures

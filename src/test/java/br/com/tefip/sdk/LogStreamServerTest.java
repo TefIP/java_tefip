@@ -27,13 +27,13 @@ class LogStreamServerTest {
         "/logs/stream",
         server.stream(LogFixtures.padding() + "\n" + LogFixtures.FIRST_EVENT + "\n\n"));
     TefIPClient client =
-        TefIPClient.builder().baseUrl(server.baseUrl()).timeout(Duration.ofMillis(200)).build();
+        TefIPClient.builder().baseUrl(server.baseUrl()).timeout(Duration.ofMillis(500)).build();
 
     LogStream stream = client.log().stream();
 
     assertEquals(1L, stream.next().getId());
     CompletableFuture<Boolean> next = CompletableFuture.supplyAsync(stream::hasNext);
-    Thread.sleep(600);
+    Thread.sleep(1500);
     assertFalse(next.isDone());
     stream.close();
     assertFalse(next.get(5, TimeUnit.SECONDS));

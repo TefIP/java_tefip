@@ -12,6 +12,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class JsonFieldsTest {
 
@@ -153,9 +155,10 @@ class JsonFieldsTest {
     assertThrows(ResponseShapeException.class, () -> fields("{}").nullableObject("details"));
   }
 
-  @Test
-  void refusesAnIntegerWithAHugeExponentWithoutExpandingIt() {
-    JsonFields json = fields("{\"id\":1e999999999}");
+  @ParameterizedTest
+  @ValueSource(strings = {"1e9999", "1e-9999", "-1e9999"})
+  void refusesAnIntegerWithAnExtremeExponentWithoutExpandingIt(String number) {
+    JsonFields json = fields("{\"id\":" + number + "}");
 
     assertTimeoutPreemptively(
         Duration.ofSeconds(2),

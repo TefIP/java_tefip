@@ -204,11 +204,18 @@ final class JsonFields {
   }
 
   private long toLong(String name, BigDecimal value) {
-    if (value.precision() - value.scale() > LONGEST_INTEGER_DIGITS) {
+    if ((long) value.precision() - value.scale() > LONGEST_INTEGER_DIGITS) {
+      throw shape(name, "an integer");
+    }
+    if (value.signum() == 0) {
+      return 0;
+    }
+    BigDecimal stripped = value.stripTrailingZeros();
+    if (stripped.scale() > 0) {
       throw shape(name, "an integer");
     }
     try {
-      BigInteger exact = value.toBigIntegerExact();
+      BigInteger exact = stripped.toBigIntegerExact();
       if (exact.bitLength() < Long.SIZE) {
         return exact.longValue();
       }

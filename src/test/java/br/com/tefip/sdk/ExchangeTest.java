@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 class ExchangeTest {
 
   private static final Duration SHORT_LIMIT = Duration.ofMillis(100);
+  private static final Duration LIMIT_AFTER_THE_SEND = Duration.ofSeconds(1);
 
   @Test
   void neverSendsOnceTheCallerStoppedWaitingBeforeTheSend() throws InterruptedException {
@@ -37,10 +38,25 @@ class ExchangeTest {
   }
 
   @Test
+  void reportsAnInterruptedThreadAsNotSent() {
+    GatedExchange exchange = GatedExchange.holdingBeforeSending();
+    Thread.currentThread().interrupt();
+    try {
+      IOException failure = assertThrows(IOException.class, () -> exchange.run(SHORT_LIMIT));
+
+      assertInstanceOf(RequestNotSentException.class, failure);
+      assertFalse(exchange.sent());
+    } finally {
+      Thread.interrupted();
+      exchange.openTheGate();
+    }
+  }
+
+  @Test
   void reportsATimeoutAfterTheSendAsATimeout() {
     GatedExchange exchange = GatedExchange.holdingAfterSending();
 
-    IOException failure = assertThrows(IOException.class, () -> exchange.run(SHORT_LIMIT));
+    IOException failure = assertThrows(IOException.class, () -> exchange.run(LIMIT_AFTER_THE_SEND));
     exchange.openTheGate();
 
     assertInstanceOf(SocketTimeoutException.class, failure);

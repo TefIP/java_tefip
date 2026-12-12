@@ -26,6 +26,15 @@ final class UrlConnectionExchange extends Exchange {
   TransportResponse exchange() throws IOException {
     HttpURLConnection opened = open();
     connection = opened;
+    try {
+      return exchangeOver(opened);
+    } catch (IOException | RuntimeException exception) {
+      opened.disconnect();
+      throw exception;
+    }
+  }
+
+  private TransportResponse exchangeOver(HttpURLConnection opened) throws IOException {
     opened.connect();
     startSending();
     sendBody(opened);

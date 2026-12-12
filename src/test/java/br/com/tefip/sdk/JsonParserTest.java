@@ -109,6 +109,18 @@ class JsonParserTest {
   }
 
   @Test
+  void refusesANumberWithAnExponentBeyondTheLimit() {
+    assertThrows(JsonSyntaxException.class, () -> JsonParser.parse("{\"n\":1e10000}"));
+    assertThrows(JsonSyntaxException.class, () -> JsonParser.parse("{\"n\":1e-10000}"));
+  }
+
+  @Test
+  void readsANumberWithAnExponentAtTheLimit() {
+    assertEquals(
+        new BigDecimal("1e9999"), ((Map<?, ?>) JsonParser.parse("{\"n\":1e9999}")).get("n"));
+  }
+
+  @Test
   void refusesANumberWhoseExponentDoesNotFit() {
     assertThrows(JsonSyntaxException.class, () -> JsonParser.parse("{\"n\":1e99999999999}"));
   }

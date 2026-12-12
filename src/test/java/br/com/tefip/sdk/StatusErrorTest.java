@@ -50,13 +50,13 @@ class StatusErrorTest {
   }
 
   @ParameterizedTest
-  @ValueSource(ints = {408, 500, 502, 504, 599})
+  @ValueSource(ints = {100, 199, 301, 303, 408, 500, 502, 504, 599, 600})
   void leavesTheOutcomeOfAMoneyCallUnknownWhenTheTerminalMayHaveRunIt(int status) {
     assertTrue(error(status, "", true).isOutcomeUnknown());
   }
 
   @ParameterizedTest
-  @ValueSource(ints = {301, 400, 401, 403, 404, 409, 499})
+  @ValueSource(ints = {400, 401, 403, 404, 409, 499})
   void knowsTheOutcomeOfAMoneyCallTheTerminalRefused(int status) {
     assertFalse(error(status, "", true).isOutcomeUnknown());
   }

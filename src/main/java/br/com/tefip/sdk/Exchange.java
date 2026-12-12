@@ -67,7 +67,8 @@ abstract class Exchange {
 
   final TransportResponse run(Duration limit) throws IOException {
     if (Thread.currentThread().isInterrupted()) {
-      throw new InterruptedIOException("The thread was interrupted before sending");
+      throw new RequestNotSentException(
+          new InterruptedIOException("The thread was interrupted before sending"));
     }
     FutureTask<TransportResponse> task = new FutureTask<>(this::exchangeOnce);
     Thread worker = new Thread(task, WORKER_NAME);

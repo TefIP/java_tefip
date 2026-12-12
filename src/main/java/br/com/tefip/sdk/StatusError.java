@@ -8,6 +8,7 @@ final class StatusError {
 
   private static final int REQUEST_TIMEOUT = 408;
   private static final int TERMINAL_BUSY = 503;
+  private static final int FIRST_CLIENT_ERROR = 400;
   private static final int FIRST_SERVER_ERROR = 500;
   private static final int LONGEST_TEXT_MESSAGE = 200;
   private static final BigDecimal BUSY_CODE = new BigDecimal(TERMINAL_BUSY);
@@ -19,7 +20,9 @@ final class StatusError {
     String text = new String(body, StandardCharsets.UTF_8);
     Object root = parse(text);
     boolean busy = status == TERMINAL_BUSY && isBusyBody(root);
-    boolean mayHaveRun = !busy && (status == REQUEST_TIMEOUT || status >= FIRST_SERVER_ERROR);
+    boolean refused =
+        status >= FIRST_CLIENT_ERROR && status < FIRST_SERVER_ERROR && status != REQUEST_TIMEOUT;
+    boolean mayHaveRun = !busy && !refused;
     return new TefIPRequestException(
         messageOf(status, text, root), status, text, movesMoney && mayHaveRun, busy);
   }

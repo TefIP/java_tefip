@@ -94,8 +94,9 @@ class HttpTransportTest {
     TefIPRequestException exception =
         assertTimeoutPreemptivelyOnThisThread(() -> client().transaction().post(pix()));
 
+    boolean interrupted = Thread.interrupted();
     interrupter.join();
-    assertTrue(Thread.currentThread().isInterrupted());
+    assertTrue(interrupted);
     assertTrue(exception.isOutcomeUnknown());
     assertEquals("The request was interrupted", exception.getMessage());
     assertEquals(1, server.requests().size());
